@@ -31,18 +31,14 @@ Team: Vinayak Tiwari, Shreeya Halwasia, Ishita Joshi (USC CSCI 596, Fall 2026).
 
 *Left: the force loop on one node, close to ideal. Right: across nodes the force loop keeps speeding up, but it is only 24% of each step, so the whole step stays under the Amdahl limit of 1.32x.*
 
-![Cat-eye under a moving light](results/pitch/light_sweep_still.png)
-
-**Real polish check.** Same bottle, our own swatches and nails. The model says a magnet held above makes the flakes a concave mirror and one held below a convex mirror, so their lines should slide in opposite directions when tilted. Measured frame by frame from a phone video, they do (correlation -0.94).
+**Real polish check.** Same bottle, our own swatches and nails. Our earlier simulator predicts that a magnet held above makes the flakes a concave mirror and one held below a convex mirror, so their lines should slide in opposite directions when tilted. Measured frame by frame from a phone video, they do (correlation -0.94).
 
 ![Magnet above vs below: lines move in opposite directions](results/pitch/swatches_above_below.png)
 
 **Assumptions and limits.**
 - Flakes are modelled as thin discs. Real cat-eye pigment is irregular thin shards with a wide size spread (microscope video by @deathbyoranges on TikTok); Pereira et al. used regular square flakes. Any thin plate aligns the same way; outline affects only drag (a time rescaling) and close contact.
 - The magnet turns flakes in place rather than moving them: turning is about four orders of magnitude faster than moving at pigment sizes, which the microscope video also shows. The same picture, with flakes as needles, is in [this explanation](https://www.reddit.com/r/RedditLaqueristas/comments/1hzzjou/how_magnetic_polishes_work/); needles explain the line but not the bead.
-- In air-dry polish the pattern blurs mainly after the magnet is removed, before the polish dries. This model has constant viscosity and nothing after removal, so it cannot capture that; adding drying is the natural next step.
-
-**Goal by Dec 11.** The parallel scaling write-up (brushed-start optical renders are now done, see below).
+- In air-dry polish the pattern blurs mainly after the magnet is removed, before the polish dries. This model has constant viscosity and nothing after removal, so it cannot capture that (see Future work).
 
 **Future work.** Add drying (viscosity rising with time, as in our earlier simulator) and what happens after the magnet is removed, so the model can capture the blurring seen in air-dry polish; and split the nail into regions per MPI rank so contact and time stepping are parallel too (see [MPI.md](MPI.md)).
 
@@ -71,6 +67,12 @@ the parallel code real communication to do.
 - `spike/contact_spike.py`: overlap counts for randomly placed oriented thin discs at 1 to 10 percent loading.
   Result: `spike/contact_spike_result.json`.
 - `spike/fields.json`: magnetic field at every nail point, exported from the baseline simulator.
+- `c/`: the main simulation (`soft.c`: platelets, contact, film field, flake-flake forces; OpenMP and MPI), earlier
+  C models, analysis scripts and Discovery job scripts.
+- `MPI.md`: how the force loop is split across MPI ranks, scaling runs on Discovery, and future work.
+- `visualization/`: optical renders, time-lapse, light sweep, field map, chain clusters, VMD view, pitch figures.
+- `results/`: scaling data and plots, regenerated Discovery flake states and figures (`results/visualization`),
+  and the images used at the top of this page (`results/pitch`).
 
 ## Run the spikes
     cd spike
@@ -80,7 +82,7 @@ the parallel code real communication to do.
 ## Start here (team, Oct 28)
 Question now: do magnetic forces between flakes explain the loading effect measured in real polish (alignment
 degrades above about 5 vol%, Pereira et al. 2017), which contact alone does not reproduce? Roles are in `PLAN.md`.
-The dated sections below are the log of results so far; the last few matter most.
+The dated sections below are the log of results so far; the last few matter most. (Later sections answer this question: contact, friction, thinner flakes and flake-flake forces do not reproduce the 5 vol% threshold.)
 
 Build and run the main model (gcc with OpenMP; on Windows use Git Bash or MSYS2, on Discovery `module load gcc`):
 
@@ -107,8 +109,7 @@ Where things live in `c/soft.c`:
 - Each flake updates only itself from neighbours' old state, so OpenMP needs no locks and results do not
   depend on thread count; keep that property.
 
-For the visualisation: `soft` currently prints summaries only. Writing flake positions and normals to a file
-(for rendering a BRDF lobe per nail point) is a small addition; ask Vinayak or open an issue.
+To write every flake's position and normal to a file, see "Flake state output (Oct 28)" below.
 
 ## C port (Oct 24)
 
@@ -334,23 +335,6 @@ Magnet pull (magnetophoresis), estimate. A flake's moment in the magnet's gradie
 
 Chains over longer holds. Tied model, chi_in 1, brushed start, 2000 flakes, 12a film, cutoff 4a. Time here is in the kappa0 units of the other runs (1 s = 6 alignment times at 160 mT); real time is shorter in thin polish and longer in gel. `chains.py` links flakes whose centres are closer than 2.2a and whose pair line is within 37 deg of the field, and counts connected chains.
 
-### Reproducibility of the 3% visualisation states
-
-The 3% static and switching states used for the final visualisations were regenerated from commit `1e9b6d8` on USC Discovery. Both runs used seed `1`, `OMP_NUM_THREADS=8`, 2000 flakes, a 12a film, `chi_in=1`, a 10 deg brushed start, and a 4a force cutoff. These regenerated values are the canonical values used in the tables, figures, and slides.
-
-```bash
-# Run from the repository root
-RUNS="../csci596-magnetic-polish-runs/reproduction"
-mkdir -p "$RUNS"
-module purge
-module load ver/2607
-module load gcc/15.3.0
-export OMP_NUM_THREADS=8
-gcc -O2 -fopenmp -Wall -DTIE_DCHI c/soft.c -o $RUNS/soft_tied -lm
-$RUNS/soft_tied c/field_center.txt 0.03 2000 free 1 12 1 45 10 $RUNS/static_3pct_45s.csv 4
-$RUNS/soft_tied c/field_center.txt 0.03 2000 free 1 12 1 0 10 $RUNS/switching_3pct_60s.csv 4
-```
-
 For switching, chain statistics are evaluated separately along B0 and B90. `c/chains_field.py` uses the same 2.2a distance and 37 deg angular criteria as `chains.py`, but allows the field direction to be selected instead of assuming B0.
 
 | loading, hold | flatness | miss mean (deg) | links/flake | mean chain (per flake) | longest |
@@ -365,7 +349,7 @@ For switching, chain statistics are evaluated separately along B0 and B90. `c/ch
 | 10%, 5 s | 0.966 | 1.96 | 1.80 | | |
 | 10%, 45 s | 0.864 | 2.14 | 2.27 | | |
 
-Only the 3%, 45 s row with forces was regenerated for the final visualisations; the other rows are from earlier runs.
+Only the 3%, 45 s row with forces was regenerated for the final visualisations (see "Reproducibility of the 3% visualisation states" below); the other rows are from earlier runs.
 
 Reading:
 - Chains form and keep growing along the field: at 3% the mean chain grows from about 10 to 138 flakes between 5 and 45 s, and the regenerated 45 s state has a largest connected chain of 356 flakes. These are branched clusters rather than single lines and are already limited by the box size. At 10% the flakes are close enough that the count saturates; links per flake still rise.
@@ -438,6 +422,23 @@ Reading:
 - Friction makes crowded flakes align worse, and more so for thin flakes: at a/h 40 and 5% the mean miss rises from 0.19 to 0.91 deg with mu 1. The effect follows loading times aspect ratio (a/h 40 at 5% is about a/h 10 at 10% or more), as expected for crowding.
 - It still rises smoothly with loading, with no jump near 5 vol%, and stays below 1 deg on average after 5 s: a sub-degree broadening of the lobe, not the clear widening Pereira et al. report. Not checked: whether it relaxes with longer holds (then friction only slows alignment) or stays (then flakes are jammed).
 - Summary of the loading question so far: contact, thinner flakes, friction, flake-flake magnetic forces and switching all leave alignment within about 1 deg up to 10%, except the slow chain-driven rotation under long static holds. The loading effect in real polish most likely needs something outside this model: polydisperse and irregular flakes (10-60 um, square), a gel that resists slow flow, or the coat's own drying flows.
+
+## Reproducibility of the 3% visualisation states
+
+The 3% static and switching states used for the final visualisations were regenerated from commit `1e9b6d8` on USC Discovery. Both runs used seed `1`, `OMP_NUM_THREADS=8`, 2000 flakes, a 12a film, `chi_in=1`, a 10 deg brushed start, and a 4a force cutoff. These regenerated values are the canonical values used in the tables and figures.
+
+```bash
+# Run from the repository root
+RUNS="../csci596-magnetic-polish-runs/reproduction"
+mkdir -p "$RUNS"
+module purge
+module load ver/2607
+module load gcc/15.3.0
+export OMP_NUM_THREADS=8
+gcc -O2 -fopenmp -Wall -DTIE_DCHI c/soft.c -o $RUNS/soft_tied -lm
+$RUNS/soft_tied c/field_center.txt 0.03 2000 free 1 12 1 45 10 $RUNS/static_3pct_45s.csv 4
+$RUNS/soft_tied c/field_center.txt 0.03 2000 free 1 12 1 0 10 $RUNS/switching_3pct_60s.csv 4
+```
 
 ## Static vs switching visualisation (Nov 19)
 
