@@ -23,9 +23,13 @@ Team: Vinayak Tiwari, Shreeya Halwasia, Ishita Joshi (USC CSCI 596, Fall 2026).
 - A reflection model turns flake orientations into what the eye sees.
 
 **Results.**
-- One magnet holds a flat flake along one axis only; it can still spin about the field, so flakes reflect along a line. Flipping holds both axes: the flakes settle along B0 x B90, which points straight up at the nail centre, so a bead forms within seconds.
+- One magnet pins a flat flake along one axis only: the flake must lie flat along the field, so flakes face up wherever the field lies flat on the nail, which is a whole line. Flipping pins a second axis: the flakes settle along B0 x B90, which faces up only where both fields lie flat, a single spot at the nail centre, so a bead forms within seconds.
 - Forces between flakes slowly build chains (up to 356 flakes under one magnet, 57 when flipping) and tip flakes out of the nail plane. This is a slower, secondary effect; how fast it happens in real polish is still open.
 - Parallel: In a 2,000-flake single-node test, the force loop achieved 7.3x speedup on 8 MPI ranks (91% efficiency). In a separate 20,000-flake multi-node test, 4 nodes gave 2.0x force-loop speedup but 1.2x full-simulation speedup, close to the 1.32x Amdahl limit. See [MPI.md](MPI.md).
+
+![Parallel speedup: 2,000 flakes on one node and 20,000 flakes on 1-4 nodes](results/pitch/scaling_summary.png)
+
+*Left: the force loop on one node, close to ideal. Right: across nodes the force loop keeps speeding up, but it is only 24% of each step, so the whole step stays under the Amdahl limit of 1.32x.*
 
 ![Cat-eye under a moving light](results/pitch/light_sweep_still.png)
 
