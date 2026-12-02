@@ -8,7 +8,7 @@ Team: Vinayak Tiwari, Shreeya Halwasia, Ishita Joshi (USC CSCI 596, Fall 2026).
 
 *Our own nails, same air-dry polish. Left: one magnet held still gives the line. Right: flipping the magnet 0/90 degrees gives the bead.*
 
-**Before this course** we built a simulator that treats the flakes as tiny rods ([magnetic-lacquer](https://github.com/vinayaktiwariug20/magnetic-lacquer)). It gets the line, but flipping gives a band, not a bead. **What we changed:** each flake is now a flat plate with a full 3D orientation, and that gives the bead.
+**Before this course** we built a simulator that treats the flakes as tiny rods ([magnetic-lacquer](https://github.com/vinayaktiwariug20/magnetic-lacquer); **[try it in your browser](https://vinayaktiwariug20.github.io/magnetic-lacquer/)**). It gets the line, but flipping gives a band, not a bead. **What we changed:** each flake is now a flat plate with a full 3D orientation, and that gives the bead.
 
 ![Rod model vs platelet model under 0/90 switching](spike/platelet_spike.png)
 
